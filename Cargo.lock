@@ -979,8 +979,8 @@ dependencies = [
 
 [[package]]
 name = "genai"
-version = "0.7.4"
-source = "git+https://github.com/jeremychone/rust-genai?tag=v0.7.4#a96c66dff1fee4ad01cc2e9a96109274f827bde5"
+version = "0.7.5"
+source = "git+https://github.com/jeremychone/rust-genai?tag=v0.7.5#97e2df8b41873fae45221f0267679df6b09206bd"
 dependencies = [
  "aws-config",
  "aws-credential-types",
@@ -1007,7 +1007,7 @@ dependencies = [
 
 [[package]]
 name = "genai-pyo3"
-version = "0.7.4"
+version = "0.7.5"
 dependencies = [
  "futures",
  "genai",
