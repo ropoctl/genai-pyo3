@@ -128,6 +128,18 @@ class EmbedOptionsDict(TypedDict, total=False):
     embedding_type: str | None
     truncate: str | None
 
+DecisionQuestionKind = Literal["noul", "choice", "score"]
+DecisionKey = str | int
+
+class DecisionQuestionDict(TypedDict):
+    type: DecisionQuestionKind
+    instructions: Any
+    criteria: NotRequired[Any]
+
+class DecisionRequestDict(TypedDict):
+    state: Any
+    questions: dict[str, DecisionQuestionDict]
+
 # ---------------------------------------------------------------------------
 # Routing
 # ---------------------------------------------------------------------------
@@ -682,6 +694,182 @@ class EmbedResponse:
     def to_dict(self) -> dict[str, Any]: ...
 
 # ---------------------------------------------------------------------------
+# Decision models (backed by rust-sysone)
+# ---------------------------------------------------------------------------
+
+class DecisionAdapterKind:
+    """Which decision-model wire protocol to speak (``"jev"`` or ``"openai"``)."""
+
+    def __new__(cls, name: str) -> DecisionAdapterKind: ...
+    @staticmethod
+    def all() -> list[DecisionAdapterKind]: ...
+    @property
+    def name(self) -> str: ...
+    @property
+    def default_endpoint(self) -> str: ...
+    @property
+    def default_model(self) -> str: ...
+    @property
+    def default_key_env_name(self) -> str: ...
+
+class DecisionQuestion:
+    """A typed decision question (``noul``, ``choice``, or ``score``)."""
+
+    @staticmethod
+    def noul(
+        instructions: Any,
+        *,
+        criteria: dict[DecisionKey, Any] | None = ...,
+        true_criteria: Any | None = ...,
+        false_criteria: Any | None = ...,
+    ) -> DecisionQuestion: ...
+    @staticmethod
+    def choice(
+        instructions: Any,
+        criteria: dict[DecisionKey, Any] | None = ...,
+    ) -> DecisionQuestion: ...
+    @staticmethod
+    def score(
+        instructions: Any,
+        *,
+        levels: list[Any] | None = ...,
+        criteria: list[Any] | dict[DecisionKey, Any] | None = ...,
+    ) -> DecisionQuestion: ...
+    @property
+    def kind(self) -> DecisionQuestionKind: ...
+    @property
+    def instructions(self) -> Any: ...
+    @property
+    def criteria(self) -> Any: ...
+    def to_dict(self) -> dict[str, Any]: ...
+
+DecisionQuestionLike = DecisionQuestion | DecisionQuestionDict
+
+class DecisionRequest:
+    """Shared ``state`` plus a set of typed ``questions``."""
+
+    state: Any
+
+    def __new__(
+        cls,
+        state: Any,
+        questions: dict[DecisionKey, DecisionQuestionLike]
+        | list[tuple[DecisionKey, DecisionQuestionLike]]
+        | None = ...,
+    ) -> DecisionRequest: ...
+    def with_question(
+        self, key: DecisionKey, question: DecisionQuestionLike
+    ) -> DecisionRequest: ...
+    def add_question(self, key: DecisionKey, question: DecisionQuestionLike) -> None: ...
+    @property
+    def questions(self) -> dict[str, DecisionQuestion]: ...
+    def question(self, key: DecisionKey) -> DecisionQuestion | None: ...
+    def question_count(self) -> int: ...
+    def __len__(self) -> int: ...
+    def to_dict(self) -> dict[str, Any]: ...
+
+DecisionRequestLike = DecisionRequest | DecisionRequestDict
+
+class NoulAnswer:
+    """Answer to a ``noul`` (yes/no predicate) question."""
+
+    @property
+    def kind(self) -> Literal["noul"]: ...
+    @property
+    def noul(self) -> float: ...
+    @property
+    def probability(self) -> float: ...
+    def to_dict(self) -> dict[str, Any]: ...
+
+class ChoiceAnswer:
+    """Answer to a ``choice`` question."""
+
+    @property
+    def kind(self) -> Literal["choice"]: ...
+    @property
+    def choice(self) -> str: ...
+    @property
+    def confidence(self) -> float: ...
+    @property
+    def probabilities(self) -> dict[str, float]: ...
+    def to_dict(self) -> dict[str, Any]: ...
+
+class ScoreAnswer:
+    """Answer to a ``score`` question."""
+
+    @property
+    def kind(self) -> Literal["score"]: ...
+    @property
+    def score(self) -> float: ...
+    @property
+    def confidence(self) -> float: ...
+    @property
+    def probabilities(self) -> dict[str, float]: ...
+    @property
+    def legend(self) -> dict[str, str]: ...
+    def to_dict(self) -> dict[str, Any]: ...
+
+DecisionAnswer = NoulAnswer | ChoiceAnswer | ScoreAnswer
+
+class DecisionResponse:
+    """Typed response returned by :class:`DecisionClient`."""
+
+    @property
+    def model(self) -> str: ...
+    @property
+    def input_tokens(self) -> int: ...
+    @property
+    def output_tokens(self) -> int: ...
+    @property
+    def cost(self) -> float | None: ...
+    @property
+    def answers(self) -> dict[str, DecisionAnswer]: ...
+    def answer(self, key: DecisionKey) -> DecisionAnswer | None: ...
+    def __len__(self) -> int: ...
+    def to_dict(self) -> dict[str, Any]: ...
+
+class DecisionClientBuilder:
+    def __new__(cls) -> DecisionClientBuilder: ...
+    def adapter_kind(
+        self, adapter_kind: DecisionAdapterKind | str
+    ) -> DecisionClientBuilder: ...
+    def endpoint(self, endpoint: Endpoint | str) -> DecisionClientBuilder: ...
+    def model(self, model: str) -> DecisionClientBuilder: ...
+    def api_key(self, api_key: str) -> DecisionClientBuilder: ...
+    def header(self, name: str, value: str) -> DecisionClientBuilder: ...
+    def default_headers(self, headers: dict[str, str]) -> DecisionClientBuilder: ...
+    def timeouts(
+        self,
+        *,
+        connect_seconds: float | None = ...,
+        read_seconds: float | None = ...,
+        total_seconds: float | None = ...,
+    ) -> DecisionClientBuilder: ...
+    def proxy(
+        self, url: str, *, scheme: Literal["all", "http", "https"] = ...
+    ) -> DecisionClientBuilder: ...
+    def gzip(self, enabled: bool) -> DecisionClientBuilder: ...
+    def tcp_nodelay(self, enabled: bool) -> DecisionClientBuilder: ...
+    def build(self) -> DecisionClient: ...
+
+class DecisionClient:
+    """Decision-model client speaking TypeSafe System One (``jev``) or OpenAI Decisions."""
+
+    def __new__(cls) -> DecisionClient: ...
+    @staticmethod
+    def builder() -> DecisionClientBuilder: ...
+    @staticmethod
+    def from_endpoint(endpoint: Endpoint | str) -> DecisionClient: ...
+    @property
+    def adapter_kind(self) -> DecisionAdapterKind: ...
+    @property
+    def endpoint(self) -> str: ...
+    @property
+    def model(self) -> str: ...
+    def decide(self, request: DecisionRequestLike) -> DecisionResponse: ...
+    async def adecide(self, request: DecisionRequestLike) -> DecisionResponse: ...
+
+# ---------------------------------------------------------------------------
 # Client
 # ---------------------------------------------------------------------------
 
@@ -840,12 +1028,26 @@ __all__ = [
     "ChatRequestLike",
     "ChatResponse",
     "ChatStreamEvent",
+    "ChoiceAnswer",
     "Client",
     "ClientBuilder",
     "CompletionTokensDetails",
     "ConfigError",
     "ContentPartDict",
     "CustomPartDict",
+    "DecisionAdapterKind",
+    "DecisionAnswer",
+    "DecisionClient",
+    "DecisionClientBuilder",
+    "DecisionKey",
+    "DecisionQuestion",
+    "DecisionQuestionDict",
+    "DecisionQuestionKind",
+    "DecisionQuestionLike",
+    "DecisionRequest",
+    "DecisionRequestDict",
+    "DecisionRequestLike",
+    "DecisionResponse",
     "ReasoningContentPartDict",
     "EmbedOptions",
     "EmbedOptionsDict",
@@ -858,11 +1060,13 @@ __all__ = [
     "JsonSpecDict",
     "ModelIden",
     "ModelLike",
+    "NoulAnswer",
     "PromptTokensDetails",
     "RateLimitError",
     "ResolverError",
     "ResponseError",
     "Role",
+    "ScoreAnswer",
     "ServerError",
     "ServiceTarget",
     "StopReason",

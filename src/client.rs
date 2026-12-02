@@ -28,7 +28,7 @@ use crate::target::{
 /// otherwise. Thirty seconds covers any realistic TCP+TLS handshake while
 /// still surfacing a hung proxy or unreachable endpoint before it eats
 /// through a whole run.
-const DEFAULT_CONNECT_TIMEOUT_SECONDS: f64 = 30.0;
+pub(crate) const DEFAULT_CONNECT_TIMEOUT_SECONDS: f64 = 30.0;
 
 /// Endpoint and credential overrides for one adapter.
 #[derive(Clone, Default)]
@@ -773,7 +773,7 @@ fn has_running_python_event_loop(py: Python<'_>) -> bool {
 /// callback that re-enters the client, or an `async def` coroutine on a
 /// running event loop — would either panic deep inside tokio or block the
 /// event loop, so it is rejected up front with an actionable message.
-fn block_on_shared_runtime<F>(py: Python<'_>, fut: F) -> PyResult<F::Output>
+pub(crate) fn block_on_shared_runtime<F>(py: Python<'_>, fut: F) -> PyResult<F::Output>
 where
     F: std::future::Future + Send,
     F::Output: Send,
@@ -782,7 +782,7 @@ where
         return Err(PyRuntimeError::new_err(
             "blocking Client method called from inside a running async runtime or event loop \
              (e.g. from an async def or resolver callback). Use the async entry points \
-             (achat / astream_chat / aembed / aembed_batch / aall_model_names / aresolve_service_target) instead.",
+             (achat / astream_chat / aembed / aembed_batch / aall_model_names / aresolve_service_target / adecide) instead.",
         ));
     }
     Ok(py.detach(|| pyo3_async_runtimes::tokio::get_runtime().block_on(fut)))

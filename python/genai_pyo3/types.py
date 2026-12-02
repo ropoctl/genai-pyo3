@@ -22,7 +22,18 @@ from typing_extensions import NotRequired
 
 if False:  # TYPE_CHECKING
     # Only imported by stub-aware tools; keeps runtime import cycle out.
-    from . import ChatOptions, ChatRequest, EmbedOptions, ModelIden, ServiceTarget
+    from . import (
+        ChatOptions,
+        ChatRequest,
+        ChoiceAnswer,
+        DecisionQuestion,
+        DecisionRequest,
+        EmbedOptions,
+        ModelIden,
+        NoulAnswer,
+        ScoreAnswer,
+        ServiceTarget,
+    )
 
 Role = Literal["system", "user", "assistant", "tool"]
 """Lowercase role names — isomorphic to genai's ``ChatRole`` variants.
@@ -146,6 +157,21 @@ class EmbedOptionsDict(TypedDict, total=False):
     truncate: str | None
 
 
+DecisionQuestionKind = Literal["noul", "choice", "score"]
+DecisionKey = Union[str, int]
+
+
+class DecisionQuestionDict(TypedDict):
+    type: DecisionQuestionKind
+    instructions: Any
+    criteria: NotRequired[Any]
+
+
+class DecisionRequestDict(TypedDict):
+    state: Any
+    questions: dict[str, DecisionQuestionDict]
+
+
 #: Normalised stop reasons, comparable across providers.
 StopReason = Literal[
     "completed", "max_tokens", "tool_call", "content_filter", "stop_sequence", "other"
@@ -167,6 +193,9 @@ StreamEventKind = Literal[
 ChatRequestLike = Union["ChatRequest", ChatRequestDict]
 ChatOptionsLike = Union["ChatOptions", ChatOptionsDict]
 EmbedOptionsLike = Union["EmbedOptions", EmbedOptionsDict]
+DecisionQuestionLike = Union["DecisionQuestion", DecisionQuestionDict]
+DecisionRequestLike = Union["DecisionRequest", DecisionRequestDict]
+DecisionAnswer = Union["NoulAnswer", "ChoiceAnswer", "ScoreAnswer"]
 
 #: What a call's ``model`` argument may be — the three levels of routing
 #: detail: infer everything, pin the adapter, or state the whole target.
@@ -182,6 +211,13 @@ __all__ = [
     "ChatRequestLike",
     "ContentPartDict",
     "CustomPartDict",
+    "DecisionAnswer",
+    "DecisionKey",
+    "DecisionQuestionDict",
+    "DecisionQuestionKind",
+    "DecisionQuestionLike",
+    "DecisionRequestDict",
+    "DecisionRequestLike",
     "ReasoningContentPartDict",
     "EmbedOptionsDict",
     "EmbedOptionsLike",
