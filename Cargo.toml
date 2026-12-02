@@ -28,6 +28,7 @@ test-interpreter = ["pyo3/auto-initialize"]
 
 [dependencies]
 genai = { git = "https://github.com/jeremychone/rust-genai", tag = "v0.7.5", features = ["bedrock-sigv4"] }
+sysone = { git = "https://github.com/zcoder-run/rust-sysone", rev = "0ee6dd7f33d739bab437b0f0aedea6680174fd6f" }
 pyo3 = { version = "0.28" }
 pyo3-async-runtimes = { version = "0.28", features = ["tokio-runtime"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

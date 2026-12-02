@@ -7,11 +7,13 @@
 //! - [`response`] — response-side pyclasses (usage, responses, streaming)
 //! - [`target`]   — routing types (adapter, model, endpoint, auth, target)
 //! - [`embed`]    — embedding pyclasses
+//! - [`decision`] — decision-model pyclasses (backed by `sysone`)
 //! - [`client`]   — the `Client` pyclass and its construction helpers
 
 mod chat;
 mod client;
 mod convert;
+mod decision;
 mod embed;
 mod errors;
 mod resolvers;
@@ -49,6 +51,15 @@ fn _genai_pyo3(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<embed::PyEmbedOptions>()?;
     module.add_class::<embed::PyEmbedResponse>()?;
     module.add_class::<embed::PyEmbedding>()?;
+    module.add_class::<decision::PyDecisionAdapterKind>()?;
+    module.add_class::<decision::PyDecisionClient>()?;
+    module.add_class::<decision::PyDecisionClientBuilder>()?;
+    module.add_class::<decision::PyDecisionQuestion>()?;
+    module.add_class::<decision::PyDecisionRequest>()?;
+    module.add_class::<decision::PyDecisionResponse>()?;
+    module.add_class::<decision::PyNoulAnswer>()?;
+    module.add_class::<decision::PyChoiceAnswer>()?;
+    module.add_class::<decision::PyScoreAnswer>()?;
     module.add_function(wrap_pyfunction!(convert::sanitize_json_schema, module)?)?;
     Ok(())
 }

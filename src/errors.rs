@@ -465,6 +465,59 @@ pub(crate) fn to_py_err(error: genai::Error) -> PyErr {
     let metadata = error_metadata(&error);
     let kind = classify(&error);
     let model_iden = model_iden_of(&error);
+    build_py_err(message, metadata, kind, model_iden)
+}
+
+pub(crate) fn sysone_error_metadata(error: &sysone::Error) -> ErrorMetadata {
+    match error {
+        sysone::Error::AuthNotPresent => ErrorMetadata::new("auth_not_present"),
+        sysone::Error::InvalidEndpoint(_) => ErrorMetadata::new("invalid_endpoint"),
+        sysone::Error::UnknownAdapterKind(_) => ErrorMetadata::new("unknown_adapter_kind"),
+        sysone::Error::ResponseError { status, body } => ErrorMetadata {
+            kind: "http_error".to_string(),
+            status: Some(status.as_u16()),
+            retryable: retryable_status(status.as_u16()),
+            body: Some(body.clone()),
+            headers: HashMap::new(),
+        },
+        sysone::Error::Reqwest(req_err) => reqwest_error_metadata(req_err),
+        sysone::Error::SerdeJson(_) => ErrorMetadata::new("serde_json"),
+        sysone::Error::JsonValueExt(_) => ErrorMetadata::new("json_value_ext"),
+        sysone::Error::Var(_) => ErrorMetadata::new("env_var"),
+        sysone::Error::Custom(_) => ErrorMetadata::new("sysone_error"),
+    }
+}
+
+fn classify_sysone(error: &sysone::Error) -> Kind {
+    match error {
+        sysone::Error::AuthNotPresent | sysone::Error::Var(_) => Kind::Auth,
+        sysone::Error::InvalidEndpoint(_) | sysone::Error::UnknownAdapterKind(_) => Kind::Config,
+        sysone::Error::ResponseError { .. } => Kind::Api,
+        sysone::Error::Reqwest(req_err) => match req_err.status() {
+            Some(_) => Kind::Api,
+            None => Kind::Transport,
+        },
+        sysone::Error::SerdeJson(_) | sysone::Error::JsonValueExt(_) => Kind::Response,
+        sysone::Error::Custom(_) => Kind::Generic,
+    }
+}
+
+/// Convert a `sysone::Error` into the matching `GenaiError` subclass.
+///
+/// Safe to call without the GIL held (the async paths do).
+pub(crate) fn sysone_to_py_err(error: sysone::Error) -> PyErr {
+    let message = error.to_string();
+    let metadata = sysone_error_metadata(&error);
+    let kind = classify_sysone(&error);
+    build_py_err(message, metadata, kind, None)
+}
+
+fn build_py_err(
+    message: String,
+    metadata: ErrorMetadata,
+    kind: Kind,
+    model_iden: Option<genai::ModelIden>,
+) -> PyErr {
     let retry_after = retry_after_seconds(&metadata.headers);
 
     Python::attach(|py| {

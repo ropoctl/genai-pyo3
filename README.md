@@ -21,6 +21,8 @@ genai = { git = "https://github.com/jeremychone/rust-genai", tag = "v0.7.5", fea
 
 **Embeddings** — `EmbedOptions`, `EmbedResponse`, `Embedding`
 
+**Decisions** — `DecisionClient`, `DecisionClientBuilder`, `DecisionAdapterKind` (`jev`, `openai`), `DecisionRequest`, `DecisionQuestion`, `DecisionResponse`, `NoulAnswer`, `ChoiceAnswer`, `ScoreAnswer` (backed by [`sysone`](https://github.com/zcoder-run/rust-sysone))
+
 **Errors** — `GenaiError` and its subclasses (see below)
 
 Entry points:
@@ -35,6 +37,8 @@ Entry points:
 | `await client.aembed_batch(model, texts, options=None)` | many |
 | `client.resolve_service_target(model)` | where a call would go, without making it |
 | `await client.aall_model_names(adapter_kind)` | what a provider is serving |
+| `await decision_client.adecide(request)` | evaluate typed decision questions (`jev` or `openai`) |
+| `decision_client.decide(request)` | blocking decision call |
 
 `model` is `str | ModelIden | ServiceTarget` everywhere.
 
